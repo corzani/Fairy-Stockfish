@@ -1,0 +1,11 @@
+# The machine that builds Fairy-Stockfish for Hess: the same here and on GitHub. Debian by digest, its packages
+# from snapshot.debian.org on a fixed day, Node by digest (for hess/agree.mjs).
+FROM docker.io/library/node:24-bookworm-slim@sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0 AS node
+FROM docker.io/library/debian:bookworm@sha256:33fc44453a598baa52b37ff6508fda79efcf6a2accca7c211eb59251ced5c300
+ARG SNAPSHOT=20261220T000000Z
+RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/%s bookworm main\ndeb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/%s bookworm-security main\n' "$SNAPSHOT" "$SNAPSHOT" > /etc/apt/sources.list \
+ && rm -f /etc/apt/sources.list.d/debian.sources \
+ && apt-get update && apt-get install -y --no-install-recommends g++ make g++-mingw-w64-x86-64-posix ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+ENV LANG=C.UTF-8

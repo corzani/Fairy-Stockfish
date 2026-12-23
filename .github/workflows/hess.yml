@@ -1,0 +1,50 @@
+# Fairy-Stockfish for Hess (https://github.com/corzani/hess): engine and rules (ffish.js) from the same commit.
+# Every push to the hess branch builds and checks; a tag Fairy-Stockfish-YYYY-MM-DD also publishes the release.
+name: Hess
+
+on:
+  push:
+    branches: [hess]
+    tags: ['Fairy-Stockfish-*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build, and engine and rules agree (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - run: hess/build.sh
+      - name: The engine's legal moves are ffish's, in every variant
+        run: node hess/agree.mjs hess/out/fairy-stockfish-largeboard_x86-64-modern hess/out/ffish.js 2 60
+      - uses: actions/upload-artifact@v4
+        with: { name: fairy-stockfish-hess, path: hess/out/, if-no-files-found: error }
+
+  windows:
+    name: Engine and rules agree (Windows)
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: hess }
+      - uses: actions/download-artifact@v4
+        with: { name: fairy-stockfish-hess, path: out }
+      - run: node hess/agree.mjs out/fairy-stockfish-largeboard_x86-64.exe out/ffish.js 1 40
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/Fairy-Stockfish-')
+    needs: [build, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: fairy-stockfish-hess, path: out }
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          commit=$(cat out/COMMIT)
+          cd out && sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "Fairy-Stockfish from commit [${commit:0:10}](https://github.com/fairy-stockfish/Fairy-Stockfish/commit/$commit), built for [Hess](https://github.com/corzani/hess) by \`hess/build.sh\` on the \`hess\` branch: the engine for Linux (static) and Windows, and ffish.js from the same code, checked to agree on the legal moves of every variant. The xiangqi and janggi nets are those of Fairy-Stockfish 14.0.1 XQ." -- *
