@@ -14,7 +14,8 @@ const ffish = await Module({ wasmBinary: readFileSync(lib.replace(/\.js$/, '.was
 
 const engine = spawn(exe, [], { stdio: ['pipe', 'pipe', 'inherit'] });
 let buf = '', waiting = null;
-engine.stdout.on('data', d => { buf += d; waiting?.(); });
+// Windows ends its lines with \r\n.
+engine.stdout.on('data', d => { buf += String(d).replaceAll('\r', ''); waiting?.(); });
 const send = s => engine.stdin.write(s + '\n');
 /** Lines up to (and with) the first one that matches. */
 const until = re => new Promise(ok => {
